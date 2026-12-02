@@ -20,77 +20,105 @@ export class ProfileService {
   }
 
   async loadProfile(): Promise<Profile | null> {
-    const {
-      data: { user },
-      error: authError
-    } = await this.supabase.auth.getUser();
-    if (authError || !user) return null;
+    this.loading.set(true);
+    try {
+      const {
+        data: { user },
+        error: authError
+      } = await this.supabase.auth.getUser();
+      if (authError || !user) return null;
 
-    const userId = user.id;
+      const userId = user.id;
 
-    // 1. Pobranie profilu z tabeli new_profiles
-    const { data: profileData, error } = await this.supabase
+      // 1. Pobranie profilu z tabeli new_profiles
+      const { data: profileData, error } = await this.supabase
       .from('new_profiles')
       .select('*')
       .eq('id', userId)
       .single();
 
-    if (error || !profileData) return null;
+      if (error || !profileData) return null;
 
-    // 2. Pobranie najnowszej wagi z new_weight_logs (używamy poprawnej kolumny 'date')
-    const { data: latestWeightData } = await this.supabase
+      // 2. Pobranie najnowszej wagi z new_weight_logs
+      const { data: latestWeightData } = await this.supabase
       .from('new_weight_logs')
       .select('weight')
       .eq('user_id', userId)
       .order('date', { ascending: false })
+      .order('logged_at', { ascending: false })
       .limit(1);
 
-    const latestWeight =
-      latestWeightData && latestWeightData.length > 0
-        ? latestWeightData[0].weight
-        : (profileData.weight ?? undefined);
+      const latestWeight =
+        latestWeightData && latestWeightData.length > 0
+          ? Number(latestWeightData[0].weight)
+          : (profileData.weight ?? undefined);
 
-    // 3. Mapowanie do modelu domeny
-    const domainProfile = ProfileMapper.toDomain(profileData, latestWeight);
+      // 3. Mapowanie do modelu domeny
+      const domainProfile = ProfileMapper.toDomain(profileData, latestWeight);
 
-    this.profile.set(domainProfile);
-    return domainProfile;
+      this.profile.set(domainProfile);
+      return domainProfile;
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   async saveProfile(profile: Profile): Promise<boolean> {
-    const userId = profile.id;
+    this.saving.set(true);
+    try {
+      const {
+        data: { user },
+        error: authError
+      } = await this.supabase.auth.getUser();
+      const userId = profile.id || user?.id;
+      if (authError || !userId) return false;
 
-    // 1. Zapisujemy dane profilu w tabeli new_profiles
-    const dto = ProfileMapper.toDTO(profile);
-    const { error: profileError } = await this.supabase
+      const profileToSave: Profile = { ...profile, id: userId };
+
+      // 1. Zapisujemy dane profilu w tabeli new_profiles
+      const dto = ProfileMapper.toDTO(profileToSave);
+      const { error: profileError } = await this.supabase
       .from('new_profiles')
       .update(dto)
       .eq('id', userId);
 
-    if (profileError) {
-      console.error('Błąd zapisu profilu:', profileError);
-      return false;
-    }
+      if (profileError) {
+        console.error('Błąd zapisu profilu:', profileError);
+        return false;
+      }
 
-    // 2. Jeśli podano wagę, zapisujemy nowy wpis w historii (new_weight_logs)
-    if (profile.weight) {
-      await this.supabase.from('new_weight_logs').insert({
-        user_id: userId,
-        weight: profile.weight,
-        recorded_at: new Date().toISOString()
-      });
-    }
+      // 2. Jeśli podano wagę, zapisujemy nowy wpis w historii (new_weight_logs)
+      if (profileToSave.weight) {
+        const now = new Date();
+        const todayDate = now.toISOString().split('T')[0];
 
-    // 3. Aktualizacja sygnału profilu (używamy właściwej nazwy `profile`)
-    this.profile.set(profile);
-    return true;
+        const { error: weightError } = await this.supabase
+        .from('new_weight_logs')
+        .insert({
+          user_id: userId,
+          weight: profileToSave.weight,
+          date: todayDate,
+          logged_at: now.toISOString()
+        });
+
+        if (weightError) {
+          console.error('Błąd zapisu wagi do new_weight_logs:', weightError);
+          return false;
+        }
+      }
+
+      // 3. Aktualizacja sygnału profilu
+      this.profile.set(profileToSave);
+      return true;
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   async logout(): Promise<void> {
     await this.supabase.auth.signOut();
   }
 
-  // Dodaj tę metodę do klasy ProfileService:
   async updateWeight(newWeight: number): Promise<boolean> {
     const {
       data: { user },
@@ -99,11 +127,15 @@ export class ProfileService {
     if (authError || !user) return false;
     const userId = user.id;
 
-    // 1. Zapisz nowy pomiar w historii (to zaktualizuje wykresy i najnowszą wagę)
+    const now = new Date();
+    const todayDate = now.toISOString().split('T')[0];
+
+    // 1. Zapisz nowy pomiar w historii
     const { error: logError } = await this.supabase.from('new_weight_logs').insert({
       user_id: userId,
       weight: newWeight,
-      recorded_at: new Date().toISOString()
+      date: todayDate,
+      logged_at: now.toISOString()
     });
 
     if (logError) {
@@ -111,13 +143,13 @@ export class ProfileService {
       return false;
     }
 
-    // 2. Opcjonalnie: zaktualizuj też kolumnę weight w new_profiles (jeśli tam też ją trzymasz jako cache)
+    // 2. Aktualizacja profilu
     await this.supabase
-      .from('new_profiles')
-      .update({ weight: newWeight, updated_at: new Date().toISOString() })
-      .eq('id', userId);
+    .from('new_profiles')
+    .update({ weight: newWeight, updated_at: now.toISOString() })
+    .eq('id', userId);
 
-    // 3. Odśwież lokalny sygnał profilu, żeby cała aplikacja od razu widziała nową wagę
+    // 3. Odśwież lokalny sygnał profilu
     const currentProfile = this.profile();
     if (currentProfile) {
       this.profile.set({
