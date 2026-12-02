@@ -74,7 +74,17 @@
           </div>
         </div>
 
-        <button type="button" class="btn-edit" (click)="openEditModal(item)">Edytuj</button>
+        <div class="card-actions">
+          <button type="button" class="btn-edit" (click)="openEditModal(item)">Edytuj</button>
+          <button
+            type="button"
+            class="btn-delete"
+            [disabled]="deletingId() === item.id"
+            (click)="deleteIngredient(item)"
+          >
+            {{ deletingId() === item.id ? 'Usuwanie...' : 'Usuń' }}
+          </button>
+        </div>
       </div>
       }
     </div>

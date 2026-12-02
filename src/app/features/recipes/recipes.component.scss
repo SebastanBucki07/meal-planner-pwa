@@ -195,26 +195,66 @@
     }
   }
 
-  /* Przycisk akcji otwierający modal */
-  .btn-details {
-    width: 100%;
-    border: none;
-    cursor: pointer;
-    font-family: inherit;
-    display: block;
-    text-align: center;
-    background: #f3f4f6;
-    color: #4b5563;
-    font-weight: 600;
-    font-size: 0.85rem;
-    padding: 12px 10px;
-    transition:
-      background 0.2s ease,
-      color 0.2s ease;
+  /* Pasek akcji karty: Zobacz, Edytuj, Usuń */
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    border-top: 1px solid #e5e7eb;
+    background: #f9fafb;
 
-    &:hover {
-      background: #6366f1;
-      color: #ffffff;
+    button {
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.82rem;
+      padding: 11px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        opacity 0.2s ease;
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+
+    .btn-details {
+      flex: 1 1 100%;
+      background: #f3f4f6;
+      color: #374151;
+      border-bottom: 1px solid #e5e7eb;
+
+      &:hover:not(:disabled) {
+        background: #6366f1;
+        color: #ffffff;
+      }
+    }
+
+    .btn-edit {
+      flex: 1 1 50%;
+      background: #ffffff;
+      color: #4338ca;
+      border-right: 1px solid #e5e7eb;
+
+      &:hover:not(:disabled) {
+        background: #eef2ff;
+      }
+    }
+
+    .btn-delete {
+      flex: 1 1 50%;
+      background: #ffffff;
+      color: #dc2626;
+
+      &:hover:not(:disabled) {
+        background: #fef2f2;
+      }
     }
   }
 }

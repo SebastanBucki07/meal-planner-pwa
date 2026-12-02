@@ -1,8 +1,9 @@
 import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { RecipeService } from '../../core/services/recipe.service';
+import { Recipe } from '../../core/models';
 import { RecipeDetailModalComponent } from '../../shared/components/recipe-detail-modal/recipe-detail-modal.component';
 
 @Component({
@@ -14,20 +15,19 @@ import { RecipeDetailModalComponent } from '../../shared/components/recipe-detai
 })
 export class RecipesComponent implements OnInit, OnDestroy {
   public recipeService = inject(RecipeService);
+  private router = inject(Router);
 
-  // Stan filtrów formularza
   searchTerm = '';
   maxCalories: number | null = null;
   minProtein: number | null = null;
   minCarbs: number | null = null;
   minFat: number | null = null;
 
-  // Paginacja
   currentPage = 1;
   pageSize = 12;
 
-  // Stan modala szczegółów przepisu
   selectedRecipeId = signal<string | null>(null);
+  deletingId = signal<string | null>(null);
 
   private filterTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -42,13 +42,13 @@ export class RecipesComponent implements OnInit, OnDestroy {
   }
 
   applyFilters(): void {
-    this.currentPage = 1; // Reset do 1. strony przy zmianie filtrów
+    this.currentPage = 1;
     if (this.filterTimeout) {
       clearTimeout(this.filterTimeout);
     }
     this.filterTimeout = setTimeout(() => {
       this.loadData();
-    }, 300); // Debounce na wpisywanie tekstowe / filtry
+    }, 300);
   }
 
   async loadData(): Promise<void> {
@@ -75,7 +75,25 @@ export class RecipesComponent implements OnInit, OnDestroy {
     }
   }
 
-  // Obsługa modala szczegółów przepisu
+  editRecipe(recipeId: string): void {
+    this.router.navigate(['/recipes', recipeId, 'edit']);
+  }
+
+  async deleteRecipe(recipe: Recipe): Promise<void> {
+    const confirmed = window.confirm(`Czy na pewno chcesz usunąć przepis "${recipe.title}"?`);
+    if (!confirmed) return;
+
+    this.deletingId.set(recipe.id);
+    const ok = await this.recipeService.deleteRecipe(recipe.id);
+    this.deletingId.set(null);
+
+    if (ok) {
+      await this.loadData();
+    } else {
+      alert('Nie udało się usunąć przepisu.');
+    }
+  }
+
   openRecipeModal(id: string): void {
     this.selectedRecipeId.set(id);
   }

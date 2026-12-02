@@ -1,12 +1,12 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { UnitMapper } from '../../../core/mappers/unit.mapper';
+import { RecipeMapper } from '../../../core/mappers/recipe.mapper';
+import { RecipeService } from '../../../core/services/recipe.service';
+import { Ingredient, Recipe, Unit, UnitDto } from '../../../core/models';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../../../environment';
-import { Ingredient, Unit, UnitDto } from '../../../core/models';
-
-import { RecipeMapper } from '../../../core/mappers/recipe.mapper';
 
 export interface RecipeIngredientFormRow {
   ingredientId: string;
@@ -37,19 +37,26 @@ export interface RecipeStepFormRow {
 })
 export class RecipeAddComponent implements OnInit {
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private recipeService = inject(RecipeService);
   private supabase: SupabaseClient;
 
-  // Pola formularza
+  recipeId: string | null = null;
+  isEditMode = signal<boolean>(false);
+  saving = signal<boolean>(false);
+  uploadingImage = signal<boolean>(false);
+
   title = '';
   description = '';
   imageUrl = '';
+  selectedImageFile: File | null = null;
+  localImagePreview: string | null = null;
   videoUrl = '';
-  servings = 1; // <--- DODANE: Liczba porcji
+  servings = 1;
 
   availableUnits: Unit[] = [];
   availableIngredients: Ingredient[] = [];
 
-  // Tablice dynamiczne wierszy
   ingredientRows: RecipeIngredientFormRow[] = [];
   stepRows: RecipeStepFormRow[] = [];
 
@@ -58,19 +65,112 @@ export class RecipeAddComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    await this.fetchUnits();
-    await this.fetchIngredients();
+    await Promise.all([this.fetchUnits(), this.fetchIngredients()]);
 
-    // Dodaj domyślnie jeden pusty wiersz składnika i kroku na start
-    this.addIngredientRow();
-    this.addStepRow();
+    this.recipeId = this.route.snapshot.paramMap.get('id');
+    if (this.recipeId) {
+      this.isEditMode.set(true);
+      await this.loadRecipeForEdit(this.recipeId);
+    } else {
+      this.addIngredientRow();
+      this.addStepRow();
+    }
+  }
+
+  private async loadRecipeForEdit(id: string): Promise<void> {
+    const recipe: Recipe | null = await this.recipeService.getRecipeById(id);
+    if (!recipe) {
+      alert('Nie znaleziono przepisu do edycji.');
+      this.router.navigate(['/recipes']);
+      return;
+    }
+
+    this.title = recipe.title;
+    this.description = recipe.description || '';
+    this.imageUrl = recipe.imageUrl || '';
+    this.videoUrl = recipe.videoUrl || '';
+    this.servings = recipe.servings || 1;
+
+    // Odtworzenie kroków z tekstu instructions
+    if (recipe.instructions && recipe.instructions.trim()) {
+      const parsedSteps = recipe.instructions
+      .split('\n')
+      .map(line => line.replace(/^Krok\s*\d+\s*:\s*/i, '').trim())
+      .filter(Boolean)
+      .map((instruction, idx) => ({
+        stepNumber: idx + 1,
+        instruction
+      }));
+
+      this.stepRows = parsedSteps.length > 0 ? parsedSteps : [{ stepNumber: 1, instruction: '' }];
+    } else {
+      this.addStepRow();
+    }
+
+    // Odtworzenie wierszy składników
+    if (recipe.ingredients && recipe.ingredients.length > 0) {
+      this.ingredientRows = recipe.ingredients.map(ing => {
+        const rawUnit = (ing as any).unit || (ing as any).unitName || 'g';
+        const unitObj = this.availableUnits.find(u => u.name === rawUnit);
+        const multiplier = unitObj ? unitObj.multiplierToGrams : 1;
+        const row: RecipeIngredientFormRow = {
+          ingredientId: ing.ingredientId,
+          name: ing.name,
+          amount: ing.amountInGrams,
+          unit: rawUnit,
+          unitMultiplier: multiplier,
+          calories: ing.macros?.calories ?? 0,
+          protein: ing.macros?.protein ?? 0,
+          carbs: ing.macros?.carbs ?? 0,
+          fat: ing.macros?.fat ?? 0,
+          searchText: ing.name,
+          showDropdown: false,
+          filteredIngredients: []
+        };
+        this.calculateRowMacro(row);
+        return row;
+      });
+    } else {
+      this.addIngredientRow();
+    }
+  }
+
+  async onFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      alert('Wybierz poprawny plik graficzny (np. JPG, PNG, WEBP).');
+      return;
+    }
+
+    if (this.localImagePreview) {
+      URL.revokeObjectURL(this.localImagePreview);
+    }
+
+    this.selectedImageFile = file;
+    this.localImagePreview = URL.createObjectURL(file);
+  }
+
+  clearImage(): void {
+    this.selectedImageFile = null;
+    if (this.localImagePreview) {
+      URL.revokeObjectURL(this.localImagePreview);
+      this.localImagePreview = null;
+    }
+    this.imageUrl = '';
+  }
+
+  get activePreviewUrl(): string {
+    return this.localImagePreview || this.imageUrl;
   }
 
   async fetchUnits(): Promise<void> {
     const { data, error } = await this.supabase
-      .from('new_units')
-      .select('*')
-      .order('name', { ascending: true });
+    .from('new_units')
+    .select('*')
+    .order('name', { ascending: true });
 
     if (error) {
       console.error('Błąd pobierania jednostek z new_units:', error);
@@ -81,15 +181,14 @@ export class RecipeAddComponent implements OnInit {
 
   async fetchIngredients(): Promise<void> {
     const { data, error } = await this.supabase
-      .from('new_ingredients')
-      .select('*')
-      .order('name', { ascending: true });
+    .from('new_ingredients')
+    .select('*')
+    .order('name', { ascending: true });
 
     if (error) {
       console.error('Błąd pobierania składników z Supabase:', error);
     } else if (data) {
       this.availableIngredients = data as Ingredient[];
-      console.log('✅ Pobrane składniki z bazy:', this.availableIngredients);
     }
   }
 
@@ -103,10 +202,8 @@ export class RecipeAddComponent implements OnInit {
     row.filteredIngredients = this.availableIngredients.filter(ing =>
       ing.name.toLowerCase().includes(query)
     );
-    row.showDropdown = true; // <--- Kluczowe, żeby otwierać listę!
+    row.showDropdown = true;
   }
-
-  // --- Zarządzanie wierszami składników ---
 
   addIngredientRow(): void {
     this.ingredientRows.push({
@@ -173,7 +270,7 @@ export class RecipeAddComponent implements OnInit {
 
     const multiplier = unitObj ? unitObj.multiplierToGrams : 1;
     row.unitMultiplier = multiplier;
-    const totalGrams = row.amount * multiplier; // Naprawiono operator mnożenia
+    const totalGrams = row.amount * multiplier;
 
     const calPer100 = ingredient.calories_per_100g ?? ingredient.caloriesPer100g ?? 0;
     const protPer100 = ingredient.protein_per_100g ?? ingredient.proteinPer100g ?? 0;
@@ -185,8 +282,6 @@ export class RecipeAddComponent implements OnInit {
     row.carbs = Number(((carbsPer100 * totalGrams) / 100).toFixed(1));
     row.fat = Number(((fatPer100 * totalGrams) / 100).toFixed(1));
   }
-
-  // --- Zarządzanie krokami przygotowania ---
 
   addStepRow(): void {
     this.stepRows.push({
@@ -201,8 +296,6 @@ export class RecipeAddComponent implements OnInit {
       step.stepNumber = idx + 1;
     });
   }
-
-  // --- Podsumowania makro (gettery) ---
 
   get totalCalories(): number {
     return this.ingredientRows.reduce((sum, row) => sum + (row.calories || 0), 0);
@@ -225,77 +318,111 @@ export class RecipeAddComponent implements OnInit {
     return Math.round((total / s) * 10) / 10;
   }
 
-  // --- Zapis do bazy ---
-
   async saveRecipe(): Promise<void> {
     if (!this.title.trim()) {
       alert('Podaj tytuł przepisu!');
       return;
     }
 
+    this.saving.set(true);
+
+    let finalImageUrl = this.imageUrl.trim() || '';
+    if (this.selectedImageFile) {
+      this.uploadingImage.set(true);
+      const uploadedUrl = await this.recipeService.uploadRecipeImage(this.selectedImageFile);
+      this.uploadingImage.set(false);
+
+      if (!uploadedUrl) {
+        this.saving.set(false);
+        alert('Nie udało się przesłać zdjęcia posiłku.');
+        return;
+      }
+      finalImageUrl = uploadedUrl;
+      this.imageUrl = uploadedUrl;
+    }
+
     const instructionsCombined = this.stepRows
-      .filter(step => step.instruction.trim() !== '')
-      .map((step, index) => `Krok ${index + 1}: ${step.instruction}`)
-      .join('\n');
+    .filter(step => step.instruction.trim() !== '')
+    .map((step, index) => `Krok ${index + 1}: ${step.instruction}`)
+    .join('\n');
 
     const recipePayload = RecipeMapper.toInsertDto({
       title: this.title,
       description: this.description,
       instructions: instructionsCombined,
-      imageUrl: this.imageUrl,
+      imageUrl: finalImageUrl,
       videoUrl: this.videoUrl,
       calories: this.totalCalories,
       protein: this.totalProtein,
       carbs: this.totalCarbs,
       fat: this.totalFat,
-      servings: this.servings // <--- PRZEKAZUJEMY PORCJE DO MAPPERA
+      servings: this.servings
     });
 
-    // 1. Zapisz główny przepis i pobierz jego nowe ID
+    const validIngredients = this.ingredientRows
+    .filter(row => row.ingredientId && row.amount > 0)
+    .map(row => {
+      const unitObj = this.availableUnits.find(u => u.name === row.unit);
+      const multiplier = unitObj ? unitObj.multiplierToGrams : 1;
+
+      return {
+        ingredient_id: row.ingredientId,
+        amount: row.amount,
+        amount_in_grams: row.amount * multiplier,
+        unit: row.unit || 'g'
+      };
+    });
+
+    if (this.isEditMode() && this.recipeId) {
+      const updated = await this.recipeService.updateRecipe(
+        this.recipeId,
+        recipePayload,
+        validIngredients
+      );
+      this.saving.set(false);
+
+      if (!updated) {
+        alert('Nie udało się zaktualizować przepisu.');
+        return;
+      }
+
+      this.router.navigate(['/recipes']);
+      return;
+    }
+
+    // Tryb dodawania nowego przepisu
     const { data: insertedRecipe, error: recipeError } = await this.supabase
-      .from('new_recipes')
-      .insert([recipePayload])
-      .select('id')
-      .single();
+    .from('new_recipes')
+    .insert([recipePayload])
+    .select('id')
+    .single();
 
     if (recipeError || !insertedRecipe) {
+      this.saving.set(false);
       console.error('Błąd podczas zapisywania przepisu:', recipeError);
       alert('Nie udało się zapisać przepisu.');
       return;
     }
 
-    const recipeId = insertedRecipe.id;
-
-    // 2. Przygotuj wiersze składników do tabeli łącznikowej `new_recipe_ingredients`
-    const validIngredients = this.ingredientRows
-      .filter(row => row.ingredientId && row.amount > 0)
-      .map(row => {
-        const unitObj = this.availableUnits.find(u => u.name === row.unit);
-        const multiplier = unitObj ? unitObj.multiplierToGrams : 1;
-
-        return {
-          recipe_id: recipeId,
-          ingredient_id: row.ingredientId,
-          amount: row.amount,
-          amount_in_grams: row.amount * multiplier, // Naprawiono operator mnożenia
-          unit: row.unit || 'g'
-        };
-      });
-
-    // 3. Wstaw powiązane składniki, jeśli zostały wybrane
     if (validIngredients.length > 0) {
+      const rowsToInsert = validIngredients.map(item => ({
+        recipe_id: insertedRecipe.id,
+        ...item
+      }));
+
       const { error: ingredientsError } = await this.supabase
-        .from('new_recipe_ingredients')
-        .insert(validIngredients);
+      .from('new_recipe_ingredients')
+      .insert(rowsToInsert);
 
       if (ingredientsError) {
+        this.saving.set(false);
         console.error('Błąd podczas zapisywania składników przepisu:', ingredientsError);
         alert('Przepis został zapisany, ale wystąpił błąd przy zapisie składników.');
         return;
       }
     }
 
-    console.log('Przepis i składniki zapisane pomyślnie!');
+    this.saving.set(false);
     this.router.navigate(['/recipes']);
   }
 }

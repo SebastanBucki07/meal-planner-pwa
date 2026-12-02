@@ -1,7 +1,7 @@
 <div class="products-container">
   <header class="header-section">
     <h2>Zarządzanie Produktami i Markami</h2>
-    <button class="btn-primary" (click)="openAddModal()">+ Dodaj produkt</button>
+    <button type="button" class="btn-primary" (click)="openAddModal()">+ Dodaj produkt</button>
   </header>
 
   <!-- Pasek wyszukiwania -->
@@ -26,22 +26,28 @@
           <th>Marka</th>
           <th>Kalorie (100g)</th>
           <th>Białko</th>
-          <th>Węglowodany</th>
-          <th>Tłuszcz</th>
+          <th>Węgle</th>
+          <th>Tłuszcze</th>
           <th>Akcje</th>
         </tr>
         </thead>
         <tbody>
           @for (prod of productService.products(); track prod.id) {
             <tr>
-              <td><strong>{{ prod.name }}</strong></td>
-              <td><span class="brand-badge">{{ prod.brand || 'Brak' }}</span></td>
-              <td>{{ prod.caloriesPer100g }} kcal</td>
-              <td>{{ prod.proteinPer100g }}g</td>
-              <td>{{ prod.carbsPer100g }}g</td>
-              <td>{{ prod.fatPer100g }}g</td>
-              <td>
-                <button class="btn-icon" (click)="openEditModal(prod)">Edytuj</button>
+              <td class="cell-title" data-label="Produkt">
+                <strong>{{ prod.name }}</strong>
+              </td>
+              <td class="cell-brand" data-label="Marka">
+                <span class="brand-badge">{{ prod.brand || 'Brak' }}</span>
+              </td>
+              <td class="cell-macro" data-label="Kalorie">{{ prod.caloriesPer100g }} kcal</td>
+              <td class="cell-macro" data-label="Białko">{{ prod.proteinPer100g }}g</td>
+              <td class="cell-macro" data-label="Węgle">{{ prod.carbsPer100g }}g</td>
+              <td class="cell-macro" data-label="Tłuszcze">{{ prod.fatPer100g }}g</td>
+              <td class="cell-actions" data-label="Akcje">
+                <button type="button" class="btn-icon" (click)="openEditModal(prod)">
+                  Edytuj
+                </button>
               </td>
             </tr>
           } @empty {
@@ -64,7 +70,6 @@
         </header>
 
         <form (ngSubmit)="onSubmit()" class="product-form">
-          <!-- W sekcji formularza modala -->
           <div class="form-group">
             <label>Składnik bazowy</label>
             <select
@@ -83,12 +88,23 @@
 
           <div class="form-group">
             <label>Nazwa produktu</label>
-            <input type="text" [(ngModel)]="formData.name" name="name" required placeholder="np. Skyr Naturalny" />
+            <input
+              type="text"
+              [(ngModel)]="formData.name"
+              name="name"
+              required
+              placeholder="np. Skyr Naturalny"
+            />
           </div>
 
           <div class="form-group">
             <label>Marka / Producent</label>
-            <input type="text" [(ngModel)]="formData.brand" name="brand" placeholder="np. Piątnica" />
+            <input
+              type="text"
+              [(ngModel)]="formData.brand"
+              name="brand"
+              placeholder="np. Piątnica"
+            />
           </div>
 
           <h4>Wartości odżywcze (na 100g)</h4>
@@ -96,22 +112,49 @@
           <div class="form-row">
             <div class="form-group">
               <label>Kalorie (kcal)</label>
-              <input type="number" [(ngModel)]="formData.caloriesPer100g" name="calories" required min="0" />
+              <input
+                type="number"
+                [(ngModel)]="formData.caloriesPer100g"
+                name="calories"
+                required
+                min="0"
+              />
             </div>
             <div class="form-group">
               <label>Białko (g)</label>
-              <input type="number" [(ngModel)]="formData.proteinPer100g" name="protein" required min="0" step="0.1" />
+              <input
+                type="number"
+                [(ngModel)]="formData.proteinPer100g"
+                name="protein"
+                required
+                min="0"
+                step="0.1"
+              />
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
               <label>Węglowodany (g)</label>
-              <input type="number" [(ngModel)]="formData.carbsPer100g" name="carbs" required min="0" step="0.1" />
+              <input
+                type="number"
+                [(ngModel)]="formData.carbsPer100g"
+                name="carbs"
+                required
+                min="0"
+                step="0.1"
+              />
             </div>
             <div class="form-group">
               <label>Tłuszcze (g)</label>
-              <input type="number" [(ngModel)]="formData.fatPer100g" name="fat" required min="0" step="0.1" />
+              <input
+                type="number"
+                [(ngModel)]="formData.fatPer100g"
+                name="fat"
+                required
+                min="0"
+                step="0.1"
+              />
             </div>
           </div>
 

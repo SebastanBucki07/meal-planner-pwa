@@ -3,7 +3,7 @@
     <!-- LEWA KOLUMNA: Formularz edycji -->
     <div class="form-section">
       <div class="header-title">
-        <h2>Nowy Przepis 🍳</h2>
+        <h2>{{ isEditMode() ? 'Edytuj Przepis ✏️' : 'Nowy Przepis 🍳' }}</h2>
       </div>
 
       <div class="form-row" style="display: flex; gap: 1rem">
@@ -30,8 +30,28 @@
         </div>
       </div>
 
+
       <div class="form-group">
-        <label for="recipeImageUrl">Link do zdjęcia (opcjonalnie)</label>
+        <label for="recipeImageFile">Zdjęcie posiłku (plik z dysku)</label>
+        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap">
+          <input
+            id="recipeImageFile"
+            type="file"
+            accept="image/*"
+            (change)="onFileSelected($event)"
+            class="form-control"
+          />
+          @if (activePreviewUrl) {
+            <button type="button" class="btn-del" (click)="clearImage()">Usuń zdjęcie</button>
+          }
+        </div>
+        @if (uploadingImage()) {
+          <small>Przesyłanie zdjęcia do chmury...</small>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="recipeImageUrl">Lub link do zdjęcia (opcjonalnie)</label>
         <input
           id="recipeImageUrl"
           type="text"
@@ -162,10 +182,10 @@
       <button
         type="button"
         (click)="saveRecipe()"
-        [disabled]="!title || ingredientRows.length === 0"
+        [disabled]="!title || ingredientRows.length === 0 || saving()"
         class="btn-save"
       >
-        💾 Zapisz Przepis
+        {{ saving() ? 'Zapisywanie...' : (isEditMode() ? '💾 Zapisz Zmiany' : '💾 Zapisz Przepis') }}
       </button>
     </div>
 
@@ -173,11 +193,16 @@
     <div class="preview-section">
       <div class="preview-card">
         <div class="live-badge">LIVE PREVIEW</div>
-
+        @if (activePreviewUrl) {
+          <div class="image-preview">
+            <img [src]="activePreviewUrl" alt="Zdjęcie potrawy" />
+          </div>
+        }
         @if (imageUrl) {
         <div class="image-preview">
           <img [src]="imageUrl" alt="Zdjęcie potrawy" />
         </div>
+
         }
 
         <h2>{{ title || 'Nazwa Twojego przepisu' }}</h2>

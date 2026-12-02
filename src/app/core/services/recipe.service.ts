@@ -15,13 +15,20 @@ export interface RecipeFilterParams {
   pageSize: number;
 }
 
+export interface RecipeIngredientWritePayload {
+  ingredient_id: string;
+  amount: number;
+  amount_in_grams: number;
+  unit: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class RecipeService {
   private supabase: SupabaseClient;
+  private readonly imageBucket = 'recipe-images';
 
-  // Sygnały stanu
   recipes = signal<Recipe[]>([]);
   loading = signal<boolean>(false);
   totalRecipes = signal<number>(0);
@@ -31,16 +38,13 @@ export class RecipeService {
     this.supabase = createClient(environment.SUPABASE_URL, environment.SUPABASE_ANON_KEY);
   }
 
-  /**
-   * Pobieranie listy przepisów z uwzględnieniem filtrów i paginacji
-   */
   async fetchRecipes(params: RecipeFilterParams): Promise<void> {
     this.loading.set(true);
 
     let query = this.supabase
-      .from('new_recipes')
-      .select('*, new_recipe_ingredients(*, new_ingredients(*))', { count: 'exact' })
-      .order('created_at', { ascending: false });
+    .from('new_recipes')
+    .select('*, new_recipe_ingredients(*, new_ingredients(*))', { count: 'exact' })
+    .order('created_at', { ascending: false });
 
     if (params.searchTerm) {
       query = query.ilike('title', `%${params.searchTerm}%`);
@@ -82,12 +86,14 @@ export class RecipeService {
 
   async getRecipeById(id: string): Promise<Recipe | null> {
     const { data, error } = await this.supabase
-      .from('new_recipes')
-      .select(
-        `
+    .from('new_recipes')
+    .select(
+      `
         *,
         new_recipe_ingredients (
           id,
+          ingredient_id,
+          amount,
           amount_in_grams,
           unit,
           new_ingredients (
@@ -100,9 +106,9 @@ export class RecipeService {
           )
         )
       `
-      )
-      .eq('id', id)
-      .single();
+    )
+    .eq('id', id)
+    .single();
 
     if (error || !data) {
       console.error('Błąd pobierania przepisu po ID:', error);
@@ -112,14 +118,105 @@ export class RecipeService {
     return RecipeMapper.toDomain(data);
   }
 
-  /**
-   * Pobieranie słownika wszystkich dostępnych składników
-   */
+  async uploadRecipeImage(file: File): Promise<string | null> {
+    const fileExt = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const uniqueName = `${crypto.randomUUID()}.${fileExt}`;
+    const filePath = `meals/${uniqueName}`;
+
+    const { error } = await this.supabase.storage
+    .from(this.imageBucket)
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: false
+    });
+
+    if (error) {
+      console.error('Błąd wysyłania zdjęcia do Storage:', error);
+      return null;
+    }
+
+    const { data } = this.supabase.storage
+    .from(this.imageBucket)
+    .getPublicUrl(filePath);
+
+    return data.publicUrl || null;
+  }
+
+  async updateRecipe(
+    id: string,
+    recipePayload: Partial<NewRecipeDTO>,
+    ingredients: RecipeIngredientWritePayload[]
+  ): Promise<boolean> {
+    const { error: recipeError } = await this.supabase
+    .from('new_recipes')
+    .update(recipePayload)
+    .eq('id', id);
+
+    if (recipeError) {
+      console.error('Błąd aktualizacji przepisu:', recipeError);
+      return false;
+    }
+
+    const { error: deleteError } = await this.supabase
+    .from('new_recipe_ingredients')
+    .delete()
+    .eq('recipe_id', id);
+
+    if (deleteError) {
+      console.error('Błąd usuwania starych składników przepisu:', deleteError);
+      return false;
+    }
+
+    if (ingredients.length > 0) {
+      const rowsToInsert = ingredients.map(item => ({
+        recipe_id: id,
+        ...item
+      }));
+
+      const { error: insertError } = await this.supabase
+      .from('new_recipe_ingredients')
+      .insert(rowsToInsert);
+
+      if (insertError) {
+        console.error('Błąd zapisu zaktualizowanych składników:', insertError);
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  async deleteRecipe(id: string): Promise<boolean> {
+    // Bezpieczne usunięcie powiązanych składników nawet bez kaskady w DB
+    const { error: ingError } = await this.supabase
+    .from('new_recipe_ingredients')
+    .delete()
+    .eq('recipe_id', id);
+
+    if (ingError) {
+      console.error('Błąd usuwania składników przepisu:', ingError);
+      return false;
+    }
+
+    const { error: recipeError } = await this.supabase
+    .from('new_recipes')
+    .delete()
+    .eq('id', id);
+
+    if (recipeError) {
+      console.error('Błąd usuwania przepisu:', recipeError);
+      return false;
+    }
+
+    this.recipes.update(list => list.filter(item => item.id !== id));
+    return true;
+  }
+
   async getIngredients(): Promise<Ingredient[]> {
     const { data, error } = await this.supabase
-      .from('new_ingredients')
-      .select('*')
-      .order('name', { ascending: true });
+    .from('new_ingredients')
+    .select('*')
+    .order('name', { ascending: true });
 
     if (error) {
       console.error('Błąd podczas pobierania składników:', error);
