@@ -77,7 +77,7 @@
   /* Pigułki kategorii zawijane wewnątrz karty */
   .category-chips {
     display: flex;
-    flex-wrap: wrap; /* Zawija pigułki do kolejnego wiersza, zapobiegając ucinaniu */
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 12px;
     width: 100%;
@@ -210,7 +210,6 @@
   }
 }
 
-/* Sekcje Kategorii z kolorowymi akcentami */
 /* Sekcje Kategorii z kolorowymi akcentami i tłem kart */
 .category-section {
   background: #ffffff;
@@ -559,22 +558,54 @@
     }
   }
 
-  .btn-edit {
-    width: 100%;
-    background: #f3f4f6;
-    border: none;
-    padding: 8px;
-    border-radius: 8px;
-    color: #4b5563;
-    font-weight: 600;
-    font-size: 0.85rem;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.2s ease;
+  /* Pasek akcji karty: Edytuj i Usuń */
+  .card-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
 
-    &:hover {
-      background: #6366f1;
-      color: #ffffff;
+    button {
+      width: 100%;
+      border: none;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        opacity 0.2s ease;
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+
+    .btn-edit {
+      background: #f3f4f6;
+      color: #4b5563;
+
+      &:hover:not(:disabled) {
+        background: #6366f1;
+        color: #ffffff;
+      }
+    }
+
+    .btn-delete {
+      background: #fef2f2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+
+      &:hover:not(:disabled) {
+        background: #dc2626;
+        color: #ffffff;
+      }
     }
   }
 }

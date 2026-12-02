@@ -84,4 +84,19 @@ export class IngredientService {
       this.loading.set(false);
     }
   }
+
+  async deleteIngredient(id: string): Promise<boolean> {
+    const { error } = await this.supabase
+    .from('new_ingredients')
+    .delete()
+    .eq('id', id);
+
+    if (error) {
+      console.error('Błąd usuwania składnika:', error);
+      return false;
+    }
+
+    this.ingredients.update(list => list.filter(item => item.id !== id));
+    return true;
+  }
 }

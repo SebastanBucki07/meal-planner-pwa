@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IngredientService } from '../../core/services/ingredient.service';
-import { UnitService } from '../../core/services/unit.service'; // <-- Import nowego serwisu
+import { UnitService } from '../../core/services/unit.service';
 import {
   Ingredient,
   IngredientCategory,
@@ -19,7 +19,7 @@ import {
 })
 export class IngredientsComponent implements OnInit {
   public ingredientService = inject(IngredientService);
-  public unitService = inject(UnitService); // <-- Wstrzyknięcie
+  public unitService = inject(UnitService);
 
   public categories: IngredientCategory[] = INGREDIENT_CATEGORIES;
   public selectedCategoryId = signal<number | null>(null);
@@ -29,6 +29,7 @@ export class IngredientsComponent implements OnInit {
 
   public isModalOpen = signal<boolean>(false);
   public editingIngredientId = signal<string | null>(null);
+  public deletingId = signal<string | null>(null);
 
   public formData: Ingredient = this.getEmptyIngredient();
 
@@ -38,24 +39,23 @@ export class IngredientsComponent implements OnInit {
     const validCategoryIds = this.categories.map(c => c.id);
 
     return this.categories
-      .filter(cat => activeCatFilter === null || cat.id === activeCatFilter)
-      .map(category => {
-        const items = allIngredients.filter(item => {
-          const itemCatId =
-            item.categoryId && validCategoryIds.includes(item.categoryId) ? item.categoryId : 10;
-          return itemCatId === category.id;
-        });
+    .filter(cat => activeCatFilter === null || cat.id === activeCatFilter)
+    .map(category => {
+      const items = allIngredients.filter(item => {
+        const itemCatId =
+          item.categoryId && validCategoryIds.includes(item.categoryId) ? item.categoryId : 10;
+        return itemCatId === category.id;
+      });
 
-        return {
-          category,
-          items
-        };
-      })
-      .filter(group => group.items.length > 0);
+      return {
+        category,
+        items
+      };
+    })
+    .filter(group => group.items.length > 0);
   });
 
   async ngOnInit(): Promise<void> {
-    // Równoległe pobranie jednostek oraz składników przy inicjalizacji
     await Promise.all([this.unitService.fetchUnits(), this.loadData()]);
   }
 
@@ -95,12 +95,36 @@ export class IngredientsComponent implements OnInit {
     }
   }
 
+  async deleteIngredient(ingredient: Ingredient): Promise<void> {
+    const confirmed = window.confirm(
+      `Czy na pewno chcesz usunąć składnik "${ingredient.name}"?`
+    );
+    if (!confirmed) return;
+
+    this.deletingId.set(ingredient.id);
+    try {
+      const success = await this.ingredientService.deleteIngredient(ingredient.id);
+      if (!success) {
+        alert(
+          'Nie udało się usunąć składnika. Sprawdź, czy nie jest używany w przepisach lub planie posiłków.'
+        );
+      } else if (this.editingIngredientId() === ingredient.id) {
+        this.closeModal();
+      }
+    } catch (error) {
+      console.error('Błąd usuwania składnika:', error);
+      alert('Wystąpił błąd podczas usuwania składnika.');
+    } finally {
+      this.deletingId.set(null);
+    }
+  }
+
   private getEmptyIngredient(): Ingredient {
     return {
       id: '',
       name: '',
       categoryId: 10,
-      defaultUnitId: '', // Puste UUID domyślnie
+      defaultUnitId: '',
       macrosPer100g: {
         calories: 0,
         protein: 0,
