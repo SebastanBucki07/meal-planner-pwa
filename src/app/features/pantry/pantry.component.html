@@ -4,7 +4,7 @@
   </header>
 
   @if (toastMessage()) {
-  <div class="toast">{{ toastMessage() }}</div>
+  <div class="toast" role="status" aria-live="polite">{{ toastMessage() }}</div>
   } @if (pantryService.loading()) {
   <div class="loading">Ładowanie zapasów...</div>
   } @else { @for (group of groupedCategories(); track group.categoryKey) {
@@ -34,15 +34,42 @@
         <div class="col-qty">
           @if (editingQtyId() === item.id) {
           <div class="usage-edit">
+            <button
+              type="button"
+              class="btn-step-sm"
+              (click)="adjustDraftQuantity(item, -getStepForItem(item))"
+              [disabled]="draftQuantity <= 0"
+              [attr.aria-label]="'Zmniejsz ilość dla ' + item.name"
+            >
+              −
+            </button>
+
             <input
               type="number"
               aria-label="Nowa ilość zapasu"
               [(ngModel)]="draftQuantity"
               min="0"
-              step="any"
+              [step]="getStepForItem(item)"
             />
+
+            <button
+              type="button"
+              class="btn-step-sm"
+              (click)="adjustDraftQuantity(item, getStepForItem(item))"
+              [attr.aria-label]="'Zwiększ ilość dla ' + item.name"
+            >
+              +
+            </button>
+
             <button type="button" class="btn-save-sm" (click)="saveUsage(item)">OK</button>
-            <button type="button" class="btn-cancel-sm" (click)="cancelEditUsage()">✕</button>
+            <button
+              type="button"
+              class="btn-cancel-sm"
+              aria-label="Anuluj edycję zużycia"
+              (click)="cancelEditUsage()"
+            >
+              ✕
+            </button>
           </div>
           } @else {
           <span>
@@ -86,76 +113,82 @@
     <div class="modal-card">
       <div class="modal-head">
         <h3 id="pantry-modal-title">{{ editingItemId() ? 'Edytuj zapas' : 'Nowy zapas' }}</h3>
-        <button type="button" class="btn-close" (click)="closeModal()">✕</button>
+        <button type="button" class="btn-close" aria-label="Zamknij modal" (click)="closeModal()">
+          ✕
+        </button>
       </div>
 
-      <form (ngSubmit)="onSubmit()">
-        <div class="form-group">
-          <label for="pantry-name">Nazwa</label>
-          <input id="pantry-name" type="text" [(ngModel)]="formData.name" name="name" required />
-        </div>
-
-        <div class="form-group">
-          <label for="pantry-category">Kategoria</label>
-          <select id="pantry-category" [(ngModel)]="formData.category" name="category">
-            @for (cat of categories; track cat.key) {
-            <option [value]="cat.key">{{ cat.label }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="form-row">
+      <form class="modal-form" (ngSubmit)="onSubmit()">
+        <div class="modal-body">
           <div class="form-group">
-            <label for="pantry-quantity">Aktualna ilość</label>
+            <label for="pantry-name">Nazwa</label>
+            <input id="pantry-name" type="text" [(ngModel)]="formData.name" name="name" required />
+          </div>
+
+          <div class="form-group">
+            <label for="pantry-category">Kategoria</label>
+            <select id="pantry-category" [(ngModel)]="formData.category" name="category">
+              @for (cat of categories; track cat.key) {
+              <option [value]="cat.key">{{ cat.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pantry-quantity">Aktualna ilość</label>
+              <input
+                id="pantry-quantity"
+                type="number"
+                [(ngModel)]="formData.quantity"
+                name="quantity"
+                min="0"
+                step="any"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="pantry-unit">Jednostka</label>
+              <input id="pantry-unit" type="text" [(ngModel)]="formData.unit" name="unit" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="pantry-min-quantity">Minimalna ilość</label>
+              <input
+                id="pantry-min-quantity"
+                type="number"
+                [(ngModel)]="formData.minQuantity"
+                name="minQuantity"
+                min="0"
+                step="any"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="pantry-reorder-quantity">Ilość do dokupienia</label>
+              <input
+                id="pantry-reorder-quantity"
+                type="number"
+                [(ngModel)]="formData.reorderQuantity"
+                name="reorderQuantity"
+                min="0.1"
+                step="any"
+              />
+            </div>
+          </div>
+
+          <label class="checkbox-row" for="pantry-auto-add">
             <input
-              id="pantry-quantity"
-              type="number"
-              [(ngModel)]="formData.quantity"
-              name="quantity"
-              min="0"
-              step="any"
+              id="pantry-auto-add"
+              type="checkbox"
+              [(ngModel)]="formData.autoAddToShoppingList"
+              name="autoAddToShoppingList"
             />
-          </div>
-          <div class="form-group">
-            <label for="pantry-unit">Jednostka</label>
-            <input id="pantry-unit" type="text" [(ngModel)]="formData.unit" name="unit" />
-          </div>
+            <span>Automatycznie dodawaj do listy zakupów poniżej minimum</span>
+          </label>
         </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="pantry-min-quantity">Minimalna ilość</label>
-            <input
-              id="pantry-min-quantity"
-              type="number"
-              [(ngModel)]="formData.minQuantity"
-              name="minQuantity"
-              min="0"
-              step="any"
-            />
-          </div>
-          <div class="form-group">
-            <label for="pantry-reorder-quantity">Ilość do dokupienia</label>
-            <input
-              id="pantry-reorder-quantity"
-              type="number"
-              [(ngModel)]="formData.reorderQuantity"
-              name="reorderQuantity"
-              min="0.1"
-              step="any"
-            />
-          </div>
-        </div>
-
-        <label class="checkbox-row" for="pantry-auto-add">
-          <input
-            id="pantry-auto-add"
-            type="checkbox"
-            [(ngModel)]="formData.autoAddToShoppingList"
-            name="autoAddToShoppingList"
-          />
-          Automatycznie dodawaj do listy zakupów poniżej minimum
-        </label>
 
         <div class="modal-actions">
           <button type="button" class="btn-secondary" (click)="closeModal()">Anuluj</button>

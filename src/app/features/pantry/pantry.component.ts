@@ -126,4 +126,22 @@ export class PantryComponent implements OnInit {
       if (this.toastMessage() === msg) this.toastMessage.set(null);
     }, 3500);
   }
+
+  private getQuantityStep(unit: string): number {
+    const normalized = (unit || '').trim().toLowerCase();
+    if (normalized === 'szt.' || normalized === 'szt' || normalized === 'opak.') {
+      return 1;
+    }
+    return 0.5;
+  }
+
+  adjustDraftQuantity(item: PantryItem, delta: number): void {
+    const current = Number(this.draftQuantity ?? 0);
+    const next = Math.max(0, Number((current + delta).toFixed(2)));
+    this.draftQuantity = next;
+  }
+
+  getStepForItem(item: PantryItem): number {
+    return this.getQuantityStep(item.unit);
+  }
 }
