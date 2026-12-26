@@ -212,7 +212,6 @@ export class PlannerComponent implements OnInit {
   //   }
   // }
 
-
   openRecipeModal(meal: any): void {
     console.log('Kliknięty posiłek w planerze:', meal); // <-- Sprawdź w konsoli przeglądarki (F12)
 
@@ -223,7 +222,7 @@ export class PlannerComponent implements OnInit {
     }
   }
 
-// Oraz w metodzie zamykającej modal wyczyść je:
+  // Oraz w metodzie zamykającej modal wyczyść je:
   closeRecipeModal(): void {
     this.selectedRecipeId.set(null);
     this.selectedMealPlanId.set(null); // <-- Czyszczenie

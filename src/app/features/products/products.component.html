@@ -17,10 +17,10 @@
   <!-- Lista produktów -->
   <div class="products-list">
     @if (productService.loading()) {
-      <div class="loading">Ładowanie produktów...</div>
+    <div class="loading">Ładowanie produktów...</div>
     } @else {
-      <table class="products-table">
-        <thead>
+    <table class="products-table">
+      <thead>
         <tr>
           <th>Nazwa produktu</th>
           <th>Marka</th>
@@ -30,140 +30,161 @@
           <th>Tłuszcze</th>
           <th>Akcje</th>
         </tr>
-        </thead>
-        <tbody>
-          @for (prod of productService.products(); track prod.id) {
-            <tr>
-              <td class="cell-title" data-label="Produkt">
-                <strong>{{ prod.name }}</strong>
-              </td>
-              <td class="cell-brand" data-label="Marka">
-                <span class="brand-badge">{{ prod.brand || 'Brak' }}</span>
-              </td>
-              <td class="cell-macro" data-label="Kalorie">{{ prod.caloriesPer100g }} kcal</td>
-              <td class="cell-macro" data-label="Białko">{{ prod.proteinPer100g }}g</td>
-              <td class="cell-macro" data-label="Węgle">{{ prod.carbsPer100g }}g</td>
-              <td class="cell-macro" data-label="Tłuszcze">{{ prod.fatPer100g }}g</td>
-              <td class="cell-actions" data-label="Akcje">
-                <button type="button" class="btn-icon" (click)="openEditModal(prod)">
-                  Edytuj
-                </button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="7" class="empty-state">Brak produktów w bazie.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      </thead>
+      <tbody>
+        @for (prod of productService.products(); track prod.id) {
+        <tr>
+          <td class="cell-title" data-label="Produkt">
+            <strong>{{ prod.name }}</strong>
+          </td>
+          <td class="cell-brand" data-label="Marka">
+            <span class="brand-badge">{{ prod.brand || 'Brak' }}</span>
+          </td>
+          <td class="cell-macro" data-label="Kalorie">{{ prod.caloriesPer100g }} kcal</td>
+          <td class="cell-macro" data-label="Białko">{{ prod.proteinPer100g }}g</td>
+          <td class="cell-macro" data-label="Węgle">{{ prod.carbsPer100g }}g</td>
+          <td class="cell-macro" data-label="Tłuszcze">{{ prod.fatPer100g }}g</td>
+          <td class="cell-actions" data-label="Akcje">
+            <button type="button" class="btn-icon" (click)="openEditModal(prod)">Edytuj</button>
+          </td>
+        </tr>
+        } @empty {
+        <tr>
+          <td colspan="7" class="empty-state">Brak produktów w bazie.</td>
+        </tr>
+        }
+      </tbody>
+    </table>
     }
   </div>
 
   <!-- Modal dodawania / edycji -->
   @if (isModalOpen()) {
-    <div class="modal-backdrop" (click)="closeModal()">
-      <div class="modal-content" (click)="$event.stopPropagation()">
-        <header class="modal-header">
-          <h3>{{ editingProductId() ? 'Edytuj produkt' : 'Nowy produkt / wariant' }}</h3>
-          <button type="button" class="btn-close" (click)="closeModal()">✕</button>
-        </header>
+  <div
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="product-modal-title"
+    tabindex="-1"
+    (keydown.escape)="closeModal()"
+  >
+    <button
+      type="button"
+      class="modal-backdrop-dismiss"
+      aria-label="Zamknij okno"
+      (click)="closeModal()"
+    ></button>
 
-        <form (ngSubmit)="onSubmit()" class="product-form">
-          <div class="form-group">
-            <label>Składnik bazowy</label>
-            <select
-              [(ngModel)]="formData.ingredientId"
-              (ngModelChange)="onIngredientChange($event)"
-              name="ingredientId"
-              required
-              class="form-control"
-            >
-              <option value="" disabled selected>-- Wybierz składnik bazowy --</option>
-              @for (ing of ingredients(); track ing.id) {
-                <option [value]="ing.id">{{ ing.name }}</option>
-              }
-            </select>
-          </div>
+    <div class="modal-content">
+      <header class="modal-header">
+        <h3 id="product-modal-title">
+          {{ editingProductId() ? 'Edytuj produkt' : 'Nowy produkt / wariant' }}
+        </h3>
+        <button type="button" class="btn-close" (click)="closeModal()">✕</button>
+      </header>
 
+      <form (ngSubmit)="onSubmit()" class="product-form">
+        <div class="form-group">
+          <label for="product-ingredient">Składnik bazowy</label>
+          <select
+            id="product-ingredient"
+            [(ngModel)]="formData.ingredientId"
+            (ngModelChange)="onIngredientChange($event)"
+            name="ingredientId"
+            required
+            class="form-control"
+          >
+            <option value="" disabled selected>-- Wybierz składnik bazowy --</option>
+            @for (ing of ingredients(); track ing.id) {
+            <option [value]="ing.id">{{ ing.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="product-name">Nazwa produktu</label>
+          <input
+            id="product-name"
+            type="text"
+            [(ngModel)]="formData.name"
+            name="name"
+            required
+            placeholder="np. Skyr Naturalny"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="product-brand">Marka / Producent</label>
+          <input
+            id="product-brand"
+            type="text"
+            [(ngModel)]="formData.brand"
+            name="brand"
+            placeholder="np. Piątnica"
+          />
+        </div>
+
+        <h4>Wartości odżywcze (na 100g)</h4>
+
+        <div class="form-row">
           <div class="form-group">
-            <label>Nazwa produktu</label>
+            <label for="product-calories">Kalorie (kcal)</label>
             <input
-              type="text"
-              [(ngModel)]="formData.name"
-              name="name"
+              id="product-calories"
+              type="number"
+              [(ngModel)]="formData.caloriesPer100g"
+              name="calories"
               required
-              placeholder="np. Skyr Naturalny"
+              min="0"
             />
           </div>
-
           <div class="form-group">
-            <label>Marka / Producent</label>
+            <label for="product-protein">Białko (g)</label>
             <input
-              type="text"
-              [(ngModel)]="formData.brand"
-              name="brand"
-              placeholder="np. Piątnica"
+              id="product-protein"
+              type="number"
+              [(ngModel)]="formData.proteinPer100g"
+              name="protein"
+              required
+              min="0"
+              step="0.1"
             />
           </div>
+        </div>
 
-          <h4>Wartości odżywcze (na 100g)</h4>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label>Kalorie (kcal)</label>
-              <input
-                type="number"
-                [(ngModel)]="formData.caloriesPer100g"
-                name="calories"
-                required
-                min="0"
-              />
-            </div>
-            <div class="form-group">
-              <label>Białko (g)</label>
-              <input
-                type="number"
-                [(ngModel)]="formData.proteinPer100g"
-                name="protein"
-                required
-                min="0"
-                step="0.1"
-              />
-            </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="product-carbs">Węglowodany (g)</label>
+            <input
+              id="product-carbs"
+              type="number"
+              [(ngModel)]="formData.carbsPer100g"
+              name="carbs"
+              required
+              min="0"
+              step="0.1"
+            />
           </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label>Węglowodany (g)</label>
-              <input
-                type="number"
-                [(ngModel)]="formData.carbsPer100g"
-                name="carbs"
-                required
-                min="0"
-                step="0.1"
-              />
-            </div>
-            <div class="form-group">
-              <label>Tłuszcze (g)</label>
-              <input
-                type="number"
-                [(ngModel)]="formData.fatPer100g"
-                name="fat"
-                required
-                min="0"
-                step="0.1"
-              />
-            </div>
+          <div class="form-group">
+            <label for="product-fat">Tłuszcze (g)</label>
+            <input
+              id="product-fat"
+              type="number"
+              [(ngModel)]="formData.fatPer100g"
+              name="fat"
+              required
+              min="0"
+              step="0.1"
+            />
           </div>
+        </div>
 
-          <div class="modal-actions">
-            <button type="button" class="btn-secondary" (click)="closeModal()">Anuluj</button>
-            <button type="submit" class="btn-primary">Zapisz</button>
-          </div>
-        </form>
-      </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="closeModal()">Anuluj</button>
+          <button type="submit" class="btn-primary">Zapisz</button>
+        </div>
+      </form>
     </div>
+  </div>
   }
 </div>
