@@ -42,9 +42,9 @@ export class RecipeService {
     this.loading.set(true);
 
     let query = this.supabase
-    .from('new_recipes')
-    .select('*, new_recipe_ingredients(*, new_ingredients(*))', { count: 'exact' })
-    .order('created_at', { ascending: false });
+      .from('new_recipes')
+      .select('*, new_recipe_ingredients(*, new_ingredients(*))', { count: 'exact' })
+      .order('created_at', { ascending: false });
 
     if (params.searchTerm) {
       query = query.ilike('title', `%${params.searchTerm}%`);
@@ -86,9 +86,9 @@ export class RecipeService {
 
   async getRecipeById(id: string): Promise<Recipe | null> {
     const { data, error } = await this.supabase
-    .from('new_recipes')
-    .select(
-      `
+      .from('new_recipes')
+      .select(
+        `
         *,
         new_recipe_ingredients (
           id,
@@ -106,9 +106,9 @@ export class RecipeService {
           )
         )
       `
-    )
-    .eq('id', id)
-    .single();
+      )
+      .eq('id', id)
+      .single();
 
     if (error || !data) {
       console.error('Błąd pobierania przepisu po ID:', error);
@@ -123,9 +123,7 @@ export class RecipeService {
     const uniqueName = `${crypto.randomUUID()}.${fileExt}`;
     const filePath = `meals/${uniqueName}`;
 
-    const { error } = await this.supabase.storage
-    .from(this.imageBucket)
-    .upload(filePath, file, {
+    const { error } = await this.supabase.storage.from(this.imageBucket).upload(filePath, file, {
       cacheControl: '3600',
       upsert: false
     });
@@ -135,9 +133,7 @@ export class RecipeService {
       return null;
     }
 
-    const { data } = this.supabase.storage
-    .from(this.imageBucket)
-    .getPublicUrl(filePath);
+    const { data } = this.supabase.storage.from(this.imageBucket).getPublicUrl(filePath);
 
     return data.publicUrl || null;
   }
@@ -148,9 +144,9 @@ export class RecipeService {
     ingredients: RecipeIngredientWritePayload[]
   ): Promise<boolean> {
     const { error: recipeError } = await this.supabase
-    .from('new_recipes')
-    .update(recipePayload)
-    .eq('id', id);
+      .from('new_recipes')
+      .update(recipePayload)
+      .eq('id', id);
 
     if (recipeError) {
       console.error('Błąd aktualizacji przepisu:', recipeError);
@@ -158,9 +154,9 @@ export class RecipeService {
     }
 
     const { error: deleteError } = await this.supabase
-    .from('new_recipe_ingredients')
-    .delete()
-    .eq('recipe_id', id);
+      .from('new_recipe_ingredients')
+      .delete()
+      .eq('recipe_id', id);
 
     if (deleteError) {
       console.error('Błąd usuwania starych składników przepisu:', deleteError);
@@ -174,8 +170,8 @@ export class RecipeService {
       }));
 
       const { error: insertError } = await this.supabase
-      .from('new_recipe_ingredients')
-      .insert(rowsToInsert);
+        .from('new_recipe_ingredients')
+        .insert(rowsToInsert);
 
       if (insertError) {
         console.error('Błąd zapisu zaktualizowanych składników:', insertError);
@@ -189,19 +185,16 @@ export class RecipeService {
   async deleteRecipe(id: string): Promise<boolean> {
     // Bezpieczne usunięcie powiązanych składników nawet bez kaskady w DB
     const { error: ingError } = await this.supabase
-    .from('new_recipe_ingredients')
-    .delete()
-    .eq('recipe_id', id);
+      .from('new_recipe_ingredients')
+      .delete()
+      .eq('recipe_id', id);
 
     if (ingError) {
       console.error('Błąd usuwania składników przepisu:', ingError);
       return false;
     }
 
-    const { error: recipeError } = await this.supabase
-    .from('new_recipes')
-    .delete()
-    .eq('id', id);
+    const { error: recipeError } = await this.supabase.from('new_recipes').delete().eq('id', id);
 
     if (recipeError) {
       console.error('Błąd usuwania przepisu:', recipeError);
@@ -214,9 +207,9 @@ export class RecipeService {
 
   async getIngredients(): Promise<Ingredient[]> {
     const { data, error } = await this.supabase
-    .from('new_ingredients')
-    .select('*')
-    .order('name', { ascending: true });
+      .from('new_ingredients')
+      .select('*')
+      .order('name', { ascending: true });
 
     if (error) {
       console.error('Błąd podczas pobierania składników:', error);

@@ -86,10 +86,7 @@ export class IngredientService {
   }
 
   async deleteIngredient(id: string): Promise<boolean> {
-    const { error } = await this.supabase
-    .from('new_ingredients')
-    .delete()
-    .eq('id', id);
+    const { error } = await this.supabase.from('new_ingredients').delete().eq('id', id);
 
     if (error) {
       console.error('Błąd usuwania składnika:', error);

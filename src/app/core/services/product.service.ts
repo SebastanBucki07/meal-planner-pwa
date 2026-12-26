@@ -20,7 +20,7 @@ export class ProductService {
   /**
    * Pobiera listę produktów (opcjonalnie z filtrowaniem po wyszukiwanej frazie)
    */
-  async fetchProducts(searchQuery: string = ''): Promise<void> {
+  async fetchProducts(searchQuery = ''): Promise<void> {
     this.loading.set(true);
     let query = this.supabase.from('new_products').select('*');
 
@@ -55,9 +55,9 @@ export class ProductService {
    */
   async getProductsForIngredient(ingredientId: string): Promise<Product[]> {
     const { data, error } = await this.supabase
-    .from('new_products')
-    .select('*')
-    .eq('ingredient_id', ingredientId);
+      .from('new_products')
+      .select('*')
+      .eq('ingredient_id', ingredientId);
 
     if (error) {
       console.error('Błąd pobierania produktów:', error);
@@ -82,15 +82,17 @@ export class ProductService {
    */
   async getOverridesForMealPlan(mealPlanId: string): Promise<MealPlanProductOverride[]> {
     const { data, error } = await this.supabase
-    .from('new_meal_plan_product_overrides')
-    .select(`
+      .from('new_meal_plan_product_overrides')
+      .select(
+        `
         id,
         meal_plan_id,
         ingredient_id,
         product_id,
         new_products (*)
-      `)
-    .eq('meal_plan_id', mealPlanId);
+      `
+      )
+      .eq('meal_plan_id', mealPlanId);
 
     if (error) {
       console.error('Błąd pobierania nadpisań produktów dla posiłku:', error);
@@ -102,32 +104,39 @@ export class ProductService {
       mealPlanId: item.meal_plan_id,
       ingredientId: item.ingredient_id,
       productId: item.product_id,
-      product: item.new_products ? {
-        id: item.new_products.id,
-        ingredientId: item.new_products.ingredient_id,
-        name: item.new_products.name,
-        brand: item.new_products.brand,
-        caloriesPer100g: item.new_products.calories_per_100g,
-        proteinPer100g: item.new_products.protein_per_100g,
-        carbsPer100g: item.new_products.carbs_per_100g,
-        fatPer100g: item.new_products.fat_per_100g
-      } : undefined
+      product: item.new_products
+        ? {
+            id: item.new_products.id,
+            ingredientId: item.new_products.ingredient_id,
+            name: item.new_products.name,
+            brand: item.new_products.brand,
+            caloriesPer100g: item.new_products.calories_per_100g,
+            proteinPer100g: item.new_products.protein_per_100g,
+            carbsPer100g: item.new_products.carbs_per_100g,
+            fatPer100g: item.new_products.fat_per_100g
+          }
+        : undefined
     }));
   }
 
   /**
    * Zapisuje lub aktualizuje wybór konkretnego produktu dla składnika w danym posiłku
    */
-  async saveProductOverride(mealPlanId: string, ingredientId: string, productId: string): Promise<boolean> {
-    const { error } = await this.supabase
-    .from('new_meal_plan_product_overrides')
-    .upsert({
-      meal_plan_id: mealPlanId,
-      ingredient_id: ingredientId,
-      product_id: productId
-    }, {
-      onConflict: 'meal_plan_id,ingredient_id'
-    });
+  async saveProductOverride(
+    mealPlanId: string,
+    ingredientId: string,
+    productId: string
+  ): Promise<boolean> {
+    const { error } = await this.supabase.from('new_meal_plan_product_overrides').upsert(
+      {
+        meal_plan_id: mealPlanId,
+        ingredient_id: ingredientId,
+        product_id: productId
+      },
+      {
+        onConflict: 'meal_plan_id,ingredient_id'
+      }
+    );
 
     if (error) {
       console.error('Błąd zapisu nadpisania produktu:', error);
@@ -142,10 +151,10 @@ export class ProductService {
    */
   async removeProductOverride(mealPlanId: string, ingredientId: string): Promise<boolean> {
     const { error } = await this.supabase
-    .from('new_meal_plan_product_overrides')
-    .delete()
-    .eq('meal_plan_id', mealPlanId)
-    .eq('ingredient_id', ingredientId);
+      .from('new_meal_plan_product_overrides')
+      .delete()
+      .eq('meal_plan_id', mealPlanId)
+      .eq('ingredient_id', ingredientId);
 
     if (error) {
       console.error('Błąd usuwania nadpisania produktu:', error);
@@ -168,18 +177,18 @@ export class ProductService {
     fatPer100g: number;
   }): Promise<Product | null> {
     const { data, error } = await this.supabase
-    .from('new_products')
-    .insert({
-      ingredient_id: productData.ingredientId,
-      name: productData.name,
-      brand: productData.brand || null,
-      calories_per_100g: productData.caloriesPer100g,
-      protein_per_100g: productData.proteinPer100g,
-      carbs_per_100g: productData.carbsPer100g,
-      fat_per_100g: productData.fatPer100g
-    })
-    .select()
-    .single();
+      .from('new_products')
+      .insert({
+        ingredient_id: productData.ingredientId,
+        name: productData.name,
+        brand: productData.brand || null,
+        calories_per_100g: productData.caloriesPer100g,
+        protein_per_100g: productData.proteinPer100g,
+        carbs_per_100g: productData.carbsPer100g,
+        fat_per_100g: productData.fatPer100g
+      })
+      .select()
+      .single();
 
     if (error) {
       console.error('Błąd dodawania nowego produktu:', error);
@@ -205,17 +214,17 @@ export class ProductService {
   async saveProduct(product: Product): Promise<boolean> {
     if (product.id && product.id.trim() !== '') {
       const { error } = await this.supabase
-      .from('new_products')
-      .update({
-        ingredient_id: product.ingredientId,
-        name: product.name,
-        brand: product.brand || null,
-        calories_per_100g: product.caloriesPer100g,
-        protein_per_100g: product.proteinPer100g,
-        carbs_per_100g: product.carbsPer100g,
-        fat_per_100g: product.fatPer100g
-      })
-      .eq('id', product.id);
+        .from('new_products')
+        .update({
+          ingredient_id: product.ingredientId,
+          name: product.name,
+          brand: product.brand || null,
+          calories_per_100g: product.caloriesPer100g,
+          protein_per_100g: product.proteinPer100g,
+          carbs_per_100g: product.carbsPer100g,
+          fat_per_100g: product.fatPer100g
+        })
+        .eq('id', product.id);
 
       if (error) {
         console.error('Błąd aktualizacji produktu:', error);

@@ -14,7 +14,10 @@ import { Product } from '../../../core/models/product.model';
   styleUrls: ['./recipe-detail-modal.component.scss']
 })
 export class RecipeDetailModalComponent implements OnInit {
-  private supabase: SupabaseClient = createClient(environment.SUPABASE_URL, environment.SUPABASE_ANON_KEY);
+  private supabase: SupabaseClient = createClient(
+    environment.SUPABASE_URL,
+    environment.SUPABASE_ANON_KEY
+  );
   private productService = inject(ProductService);
 
   recipeId = input.required<string>();
@@ -29,8 +32,8 @@ export class RecipeDetailModalComponent implements OnInit {
   loading = signal<boolean>(true);
 
   availableProductsMap = new Map<string, Product[]>(); // ingredientId -> lista produktów
-  productDetailsMap = new Map<string, Product>();      // productId -> obiekt produktu
-  selectedProductsMap = new Map<string, string>();     // ingredientId -> wybrany productId
+  productDetailsMap = new Map<string, Product>(); // productId -> obiekt produktu
+  selectedProductsMap = new Map<string, string>(); // ingredientId -> wybrany productId
 
   calculatedCalories = signal<number>(0);
   calculatedProtein = signal<number>(0);
@@ -46,10 +49,10 @@ export class RecipeDetailModalComponent implements OnInit {
     this.loading.set(true);
 
     const { data: recipeData, error: recipeError } = await this.supabase
-    .from('new_recipes')
-    .select('*')
-    .eq('id', this.recipeId())
-    .single();
+      .from('new_recipes')
+      .select('*')
+      .eq('id', this.recipeId())
+      .single();
 
     if (recipeError || !recipeData) {
       console.error('Błąd pobierania przepisu:', recipeError);
@@ -61,10 +64,10 @@ export class RecipeDetailModalComponent implements OnInit {
 
     if (this.mealPlanId()) {
       const { data: mealData } = await this.supabase
-      .from('new_meal_plans')
-      .select('*')
-      .eq('id', this.mealPlanId())
-      .single();
+        .from('new_meal_plans')
+        .select('*')
+        .eq('id', this.mealPlanId())
+        .single();
 
       if (mealData) {
         this.mealPlan = mealData;
@@ -75,8 +78,9 @@ export class RecipeDetailModalComponent implements OnInit {
     }
 
     const { data: ingData, error: ingError } = await this.supabase
-    .from('new_recipe_ingredients')
-    .select(`
+      .from('new_recipe_ingredients')
+      .select(
+        `
         id,
         amount_in_grams,
         amount,
@@ -89,8 +93,9 @@ export class RecipeDetailModalComponent implements OnInit {
           carbs_per_100g,
           fat_per_100g
         )
-      `)
-    .eq('recipe_id', this.recipeId());
+      `
+      )
+      .eq('recipe_id', this.recipeId());
 
     if (!ingError && ingData) {
       this.ingredients = ingData;
@@ -134,25 +139,30 @@ export class RecipeDetailModalComponent implements OnInit {
     return this.selectedProductsMap.get(ingredientId) || '';
   }
 
-  getIngredientMacros(item: any): { calories: number; protein: number; carbs: number; fat: number } {
+  getIngredientMacros(item: any): {
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+  } {
     const genIng = item.new_ingredients;
     if (!genIng) return { calories: 0, protein: 0, carbs: 0, fat: 0 };
 
     const selectedProdId = this.selectedProductsMap.get(genIng.id);
     const grams = item.amount_in_grams || 100;
 
-    let cal = (genIng.calories_per_100g || 0) * grams / 100;
-    let pro = (genIng.protein_per_100g || 0) * grams / 100;
-    let carb = (genIng.carbs_per_100g || 0) * grams / 100;
-    let fat = (genIng.fat_per_100g || 0) * grams / 100;
+    let cal = ((genIng.calories_per_100g || 0) * grams) / 100;
+    let pro = ((genIng.protein_per_100g || 0) * grams) / 100;
+    let carb = ((genIng.carbs_per_100g || 0) * grams) / 100;
+    let fat = ((genIng.fat_per_100g || 0) * grams) / 100;
 
     if (selectedProdId) {
       const prod = this.productDetailsMap.get(selectedProdId);
       if (prod) {
-        cal = (prod.caloriesPer100g || 0) * grams / 100;
-        pro = (prod.proteinPer100g || 0) * grams / 100;
-        carb = (prod.carbsPer100g || 0) * grams / 100;
-        fat = (prod.fatPer100g || 0) * grams / 100;
+        cal = ((prod.caloriesPer100g || 0) * grams) / 100;
+        pro = ((prod.proteinPer100g || 0) * grams) / 100;
+        carb = ((prod.carbsPer100g || 0) * grams) / 100;
+        fat = ((prod.fatPer100g || 0) * grams) / 100;
       }
     }
 
@@ -179,10 +189,27 @@ export class RecipeDetailModalComponent implements OnInit {
       totalFat += macros.fat;
     }
 
-    this.calculatedCalories.set(Math.round(totalCalories > 0 ? totalCalories : (this.recipe.calories || 0) * this.currentServings()));
-    this.calculatedProtein.set(Number((totalProtein > 0 ? totalProtein : (this.recipe.protein || 0) * this.currentServings()).toFixed(1)));
-    this.calculatedCarbs.set(Number((totalCarbs > 0 ? totalCarbs : (this.recipe.carbs || 0) * this.currentServings()).toFixed(1)));
-    this.calculatedFat.set(Number((totalFat > 0 ? totalFat : (this.recipe.fat || 0) * this.currentServings()).toFixed(1)));
+    this.calculatedCalories.set(
+      Math.round(
+        totalCalories > 0 ? totalCalories : (this.recipe.calories || 0) * this.currentServings()
+      )
+    );
+    this.calculatedProtein.set(
+      Number(
+        (totalProtein > 0
+          ? totalProtein
+          : (this.recipe.protein || 0) * this.currentServings()
+        ).toFixed(1)
+      )
+    );
+    this.calculatedCarbs.set(
+      Number(
+        (totalCarbs > 0 ? totalCarbs : (this.recipe.carbs || 0) * this.currentServings()).toFixed(1)
+      )
+    );
+    this.calculatedFat.set(
+      Number((totalFat > 0 ? totalFat : (this.recipe.fat || 0) * this.currentServings()).toFixed(1))
+    );
   }
 
   async onProductChangeModel(ingredientId: string, productId: string): Promise<void> {
@@ -197,7 +224,11 @@ export class RecipeDetailModalComponent implements OnInit {
       await this.productService.removeProductOverride(currentMealPlanId, ingredientId);
       this.selectedProductsMap.delete(ingredientId);
     } else {
-      const success = await this.productService.saveProductOverride(currentMealPlanId, ingredientId, productId);
+      const success = await this.productService.saveProductOverride(
+        currentMealPlanId,
+        ingredientId,
+        productId
+      );
       if (success) {
         this.selectedProductsMap.set(ingredientId, productId);
       }
@@ -206,14 +237,14 @@ export class RecipeDetailModalComponent implements OnInit {
     this.recalculateMacros();
 
     await this.supabase
-    .from('new_meal_plans')
-    .update({
-      calories: this.calculatedCalories(),
-      protein: this.calculatedProtein(),
-      carbs: this.calculatedCarbs(),
-      fat: this.calculatedFat()
-    })
-    .eq('id', currentMealPlanId);
+      .from('new_meal_plans')
+      .update({
+        calories: this.calculatedCalories(),
+        protein: this.calculatedProtein(),
+        carbs: this.calculatedCarbs(),
+        fat: this.calculatedFat()
+      })
+      .eq('id', currentMealPlanId);
   }
 
   async updateServings(newServings: number) {
@@ -224,23 +255,23 @@ export class RecipeDetailModalComponent implements OnInit {
     const currentMealPlanId = this.mealPlanId();
     if (currentMealPlanId) {
       await this.supabase
-      .from('new_meal_plans')
-      .update({
-        servings: newServings,
-        calories: this.calculatedCalories(),
-        protein: this.calculatedProtein(),
-        carbs: this.calculatedCarbs(),
-        fat: this.calculatedFat()
-      })
-      .eq('id', currentMealPlanId);
+        .from('new_meal_plans')
+        .update({
+          servings: newServings,
+          calories: this.calculatedCalories(),
+          protein: this.calculatedProtein(),
+          carbs: this.calculatedCarbs(),
+          fat: this.calculatedFat()
+        })
+        .eq('id', currentMealPlanId);
     }
   }
 
   getParsedSteps(): string[] {
     if (!this.recipe?.instructions) return [];
     return this.recipe.instructions
-    .split('\n')
-    .map((step: string) => step.trim())
-    .filter((step: string) => step.length > 0);
+      .split('\n')
+      .map((step: string) => step.trim())
+      .filter((step: string) => step.length > 0);
   }
 }

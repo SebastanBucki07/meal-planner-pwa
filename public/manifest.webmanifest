@@ -1,6 +1,6 @@
 {
-  "name": "meal-planner-pwa",
-  "short_name": "meal-planner-pwa",
+  "name": "Meal Planner",
+  "short_name": "Meal Planner",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",

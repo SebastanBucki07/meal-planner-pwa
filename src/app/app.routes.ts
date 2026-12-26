@@ -51,6 +51,11 @@ export const routes: Routes = [
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile.component').then(m => m.ProfileComponent)
+      },
+      {
+        path: 'pantry',
+        loadComponent: () =>
+          import('./features/pantry/pantry.component').then(m => m.PantryComponent)
       }
     ]
   },

@@ -2,8 +2,8 @@ export interface Product {
   id: string;
   userId?: string;
   ingredientId: string; // Powiązanie z generycznym składnikiem (np. "Ser żółty")
-  name: string;         // np. "Ser Gouda Plastry"
-  brand?: string;       // np. "Mlekpol"
+  name: string; // np. "Ser Gouda Plastry"
+  brand?: string; // np. "Mlekpol"
   caloriesPer100g: number;
   proteinPer100g: number;
   carbsPer100g: number;
