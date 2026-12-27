@@ -94,13 +94,13 @@ export class RecipeAddComponent implements OnInit {
     // Odtworzenie kroków z tekstu instructions
     if (recipe.instructions && recipe.instructions.trim()) {
       const parsedSteps = recipe.instructions
-      .split('\n')
-      .map(line => line.replace(/^Krok\s*\d+\s*:\s*/i, '').trim())
-      .filter(Boolean)
-      .map((instruction, idx) => ({
-        stepNumber: idx + 1,
-        instruction
-      }));
+        .split('\n')
+        .map(line => line.replace(/^Krok\s*\d+\s*:\s*/i, '').trim())
+        .filter(Boolean)
+        .map((instruction, idx) => ({
+          stepNumber: idx + 1,
+          instruction
+        }));
 
       this.stepRows = parsedSteps.length > 0 ? parsedSteps : [{ stepNumber: 1, instruction: '' }];
     } else {
@@ -168,9 +168,9 @@ export class RecipeAddComponent implements OnInit {
 
   async fetchUnits(): Promise<void> {
     const { data, error } = await this.supabase
-    .from('new_units')
-    .select('*')
-    .order('name', { ascending: true });
+      .from('new_units')
+      .select('*')
+      .order('name', { ascending: true });
 
     if (error) {
       console.error('Błąd pobierania jednostek z new_units:', error);
@@ -181,9 +181,9 @@ export class RecipeAddComponent implements OnInit {
 
   async fetchIngredients(): Promise<void> {
     const { data, error } = await this.supabase
-    .from('new_ingredients')
-    .select('*')
-    .order('name', { ascending: true });
+      .from('new_ingredients')
+      .select('*')
+      .order('name', { ascending: true });
 
     if (error) {
       console.error('Błąd pobierania składników z Supabase:', error);
@@ -342,9 +342,9 @@ export class RecipeAddComponent implements OnInit {
     }
 
     const instructionsCombined = this.stepRows
-    .filter(step => step.instruction.trim() !== '')
-    .map((step, index) => `Krok ${index + 1}: ${step.instruction}`)
-    .join('\n');
+      .filter(step => step.instruction.trim() !== '')
+      .map((step, index) => `Krok ${index + 1}: ${step.instruction}`)
+      .join('\n');
 
     const recipePayload = RecipeMapper.toInsertDto({
       title: this.title,
@@ -360,18 +360,18 @@ export class RecipeAddComponent implements OnInit {
     });
 
     const validIngredients = this.ingredientRows
-    .filter(row => row.ingredientId && row.amount > 0)
-    .map(row => {
-      const unitObj = this.availableUnits.find(u => u.name === row.unit);
-      const multiplier = unitObj ? unitObj.multiplierToGrams : 1;
+      .filter(row => row.ingredientId && row.amount > 0)
+      .map(row => {
+        const unitObj = this.availableUnits.find(u => u.name === row.unit);
+        const multiplier = unitObj ? unitObj.multiplierToGrams : 1;
 
-      return {
-        ingredient_id: row.ingredientId,
-        amount: row.amount,
-        amount_in_grams: row.amount * multiplier,
-        unit: row.unit || 'g'
-      };
-    });
+        return {
+          ingredient_id: row.ingredientId,
+          amount: row.amount,
+          amount_in_grams: row.amount * multiplier,
+          unit: row.unit || 'g'
+        };
+      });
 
     if (this.isEditMode() && this.recipeId) {
       const updated = await this.recipeService.updateRecipe(
@@ -392,10 +392,10 @@ export class RecipeAddComponent implements OnInit {
 
     // Tryb dodawania nowego przepisu
     const { data: insertedRecipe, error: recipeError } = await this.supabase
-    .from('new_recipes')
-    .insert([recipePayload])
-    .select('id')
-    .single();
+      .from('new_recipes')
+      .insert([recipePayload])
+      .select('id')
+      .single();
 
     if (recipeError || !insertedRecipe) {
       this.saving.set(false);
@@ -411,8 +411,8 @@ export class RecipeAddComponent implements OnInit {
       }));
 
       const { error: ingredientsError } = await this.supabase
-      .from('new_recipe_ingredients')
-      .insert(rowsToInsert);
+        .from('new_recipe_ingredients')
+        .insert(rowsToInsert);
 
       if (ingredientsError) {
         this.saving.set(false);

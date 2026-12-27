@@ -29,10 +29,7 @@ export class ProductsComponent implements OnInit {
   public formData: Product = this.getEmptyProduct();
 
   async ngOnInit(): Promise<void> {
-    await Promise.all([
-      this.loadData(),
-      this.loadIngredients()
-    ]);
+    await Promise.all([this.loadData(), this.loadIngredients()]);
   }
 
   onSearchChange(): void {
@@ -103,5 +100,4 @@ export class ProductsComponent implements OnInit {
       this.formData.fatPer100g = foundIngredient.macrosPer100g.fat ?? 0;
     }
   }
-
 }

@@ -39,20 +39,20 @@ export class IngredientsComponent implements OnInit {
     const validCategoryIds = this.categories.map(c => c.id);
 
     return this.categories
-    .filter(cat => activeCatFilter === null || cat.id === activeCatFilter)
-    .map(category => {
-      const items = allIngredients.filter(item => {
-        const itemCatId =
-          item.categoryId && validCategoryIds.includes(item.categoryId) ? item.categoryId : 10;
-        return itemCatId === category.id;
-      });
+      .filter(cat => activeCatFilter === null || cat.id === activeCatFilter)
+      .map(category => {
+        const items = allIngredients.filter(item => {
+          const itemCatId =
+            item.categoryId && validCategoryIds.includes(item.categoryId) ? item.categoryId : 10;
+          return itemCatId === category.id;
+        });
 
-      return {
-        category,
-        items
-      };
-    })
-    .filter(group => group.items.length > 0);
+        return {
+          category,
+          items
+        };
+      })
+      .filter(group => group.items.length > 0);
   });
 
   async ngOnInit(): Promise<void> {
@@ -96,9 +96,7 @@ export class IngredientsComponent implements OnInit {
   }
 
   async deleteIngredient(ingredient: Ingredient): Promise<void> {
-    const confirmed = window.confirm(
-      `Czy na pewno chcesz usunąć składnik "${ingredient.name}"?`
-    );
+    const confirmed = window.confirm(`Czy na pewno chcesz usunąć składnik "${ingredient.name}"?`);
     if (!confirmed) return;
 
     this.deletingId.set(ingredient.id);

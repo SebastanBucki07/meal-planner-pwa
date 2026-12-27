@@ -25,11 +25,11 @@ export class TodayMealsComponent {
     const meals = this.dashboardService.todayMeals();
 
     return this.mealTypes
-    .map(type => ({
-      type,
-      meals: meals.filter(m => m.mealType === type)
-    }))
-    .filter(group => group.meals.length > 0);
+      .map(type => ({
+        type,
+        meals: meals.filter(m => m.mealType === type)
+      }))
+      .filter(group => group.meals.length > 0);
   });
 
   // Przyjmujemy cały obiekt meal, aby wyciągnąć recipeId oraz id planu

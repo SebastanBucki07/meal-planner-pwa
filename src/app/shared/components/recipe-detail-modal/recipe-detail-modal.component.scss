@@ -303,7 +303,9 @@
           color: #334155;
           line-height: 1.45;
           font-size: 0.95rem;
-          transition: color 0.2s ease, opacity 0.2s ease;
+          transition:
+            color 0.2s ease,
+            opacity 0.2s ease;
         }
       }
 
