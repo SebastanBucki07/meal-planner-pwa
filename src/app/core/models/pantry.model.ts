@@ -1,17 +1,21 @@
-export type PantryCategoryKey =
-  'frozen' | 'spices' | 'hygiene' | 'cleaning' | 'meat' | 'grains' | 'cans' | 'coffee';
+export interface CategoryDto {
+  id: number;
+  name: string;
+  shop_order?: number;
+}
 
-export interface PantryCategoryOption {
-  key: PantryCategoryKey;
-  label: string;
+export interface PantryCategory {
+  id: number;
+  name: string;
+  shopOrder: number;
 }
 
 export interface PantryItem {
   id: string;
   userId: string;
   name: string;
-  category: PantryCategoryKey;
-  categoryLabel: string; // Wyliczane / mapowane przez mapper
+  categoryId: number;
+  categoryName: string; // wyliczane / mapowane z tabeli kategorii
   quantity: number;
   unit: string;
   minQuantity: number;
@@ -23,8 +27,9 @@ export interface PantryItem {
 }
 
 export interface PantryCategoryGroup {
-  categoryKey: PantryCategoryKey;
-  categoryLabel: string;
+  categoryId: number;
+  categoryName: string;
+  shopOrder: number;
   items: PantryItem[];
 }
 
@@ -32,8 +37,7 @@ export interface PantryItemDto {
   id: string;
   user_id: string;
   name: string;
-  category: string;
-  ingredient_id?: string | null;
+  category_id: number;
   quantity: number | string;
   unit: string | null;
   min_quantity: number | string;
@@ -44,11 +48,22 @@ export interface PantryItemDto {
   updated_at?: string;
 }
 
+export interface PantryItemSaveInput {
+  id?: string;
+  name: string;
+  categoryId: number;
+  quantity: number;
+  unit: string;
+  minQuantity: number;
+  reorderQuantity: number;
+  autoAddToShoppingList: boolean;
+}
+
 export interface PantryItemSavePayload {
   id?: string;
   user_id: string;
   name: string;
-  category: PantryCategoryKey;
+  category_id: number;
   quantity: number;
   unit: string;
   min_quantity: number;
@@ -56,14 +71,3 @@ export interface PantryItemSavePayload {
   auto_add_to_shopping_list: boolean;
   updated_at: string;
 }
-
-export const PANTRY_CATEGORIES: PantryCategoryOption[] = [
-  { key: 'frozen', label: 'Mrożonki' },
-  { key: 'spices', label: 'Przyprawy' },
-  { key: 'hygiene', label: 'Higiena i kosmetyki' },
-  { key: 'cleaning', label: 'Chemia domowa' },
-  { key: 'meat', label: 'Mięso' },
-  { key: 'grains', label: 'Ryże, Kasze, Makarony' },
-  { key: 'cans', label: 'Konserwy' },
-  { key: 'coffee', label: 'Kawa i Herbata' }
-];

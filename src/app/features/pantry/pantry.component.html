@@ -7,15 +7,15 @@
   <div class="toast" role="status" aria-live="polite">{{ toastMessage() }}</div>
   } @if (pantryService.loading()) {
   <div class="loading">Ładowanie zapasów...</div>
-  } @else { @for (group of groupedCategories(); track group.categoryKey) {
+  } @else { @for (group of groupedCategories(); track group.categoryId) {
   <section class="category-block">
     <div class="category-header">
-      <h2>{{ group.categoryLabel }}</h2>
+      <h2>{{ group.categoryName }}</h2>
       <button
         type="button"
         class="btn-plus"
-        (click)="openAddModal(group.categoryKey)"
-        [attr.aria-label]="'Dodaj do ' + group.categoryLabel"
+        (click)="openAddModal(group.categoryId)"
+        [attr.aria-label]="'Dodaj do ' + group.categoryName"
       >
         +
       </button>
@@ -127,9 +127,9 @@
 
           <div class="form-group">
             <label for="pantry-category">Kategoria</label>
-            <select id="pantry-category" [(ngModel)]="formData.category" name="category">
-              @for (cat of categories; track cat.key) {
-              <option [value]="cat.key">{{ cat.label }}</option>
+            <select id="pantry-category" [(ngModel)]="formData.categoryId" name="categoryId">
+              @for (cat of categories(); track cat.id) {
+              <option [ngValue]="cat.id">{{ cat.name }}</option>
               }
             </select>
           </div>

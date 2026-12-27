@@ -1,53 +1,33 @@
 import {
-  PANTRY_CATEGORIES,
+  CategoryDto,
+  PantryCategory,
   PantryCategoryGroup,
-  PantryCategoryKey,
   PantryItem,
   PantryItemDto,
+  PantryItemSaveInput,
   PantryItemSavePayload
 } from '../models/pantry.model';
 
 export class PantryMapper {
-  private static readonly categoryLabelMap = new Map<PantryCategoryKey, string>(
-    PANTRY_CATEGORIES.map(cat => [cat.key, cat.label])
-  );
-
-  static normalizeCategory(rawCategory?: string | null): PantryCategoryKey {
-    const value = (rawCategory || '').trim().toLowerCase();
-    const validKeys = PANTRY_CATEGORIES.map(c => c.key);
-
-    if (validKeys.includes(value as PantryCategoryKey)) {
-      return value as PantryCategoryKey;
-    }
-
-    // Fallback pod polskie nazwy (np. gdyby przyszły z bazy lub starszych danych)
-    if (value.includes('mrożon')) return 'frozen';
-    if (value.includes('przypraw')) return 'spices';
-    if (value.includes('higien')) return 'hygiene';
-    if (value.includes('chemi')) return 'cleaning';
-    if (value.includes('mięs')) return 'meat';
-    if (value.includes('ryż') || value.includes('kasz') || value.includes('makaron')) {
-      return 'grains';
-    }
-    if (value.includes('konserw')) return 'cans';
-    if (value.includes('kaw') || value.includes('herbat')) return 'coffee';
-
-    return 'cleaning';
+  static toCategoryList(dtos: CategoryDto[]): PantryCategory[] {
+    return (dtos || [])
+      .map(dto => ({
+        id: dto.id,
+        name: dto.name,
+        shopOrder: dto.shop_order ?? 0
+      }))
+      .sort((a, b) => a.shopOrder - b.shopOrder || a.name.localeCompare(b.name, 'pl'));
   }
 
-  static getCategoryLabel(category: PantryCategoryKey): string {
-    return this.categoryLabelMap.get(category) ?? 'Inne';
-  }
-
-  static toDomain(dto: PantryItemDto): PantryItem {
-    const category = this.normalizeCategory(dto.category);
+  static toDomain(dto: PantryItemDto, categoryMap: Map<number, PantryCategory>): PantryItem {
+    const cat = categoryMap.get(dto.category_id);
 
     return {
       id: dto.id,
       userId: dto.user_id,
       name: dto.name,
-      category,
-      categoryLabel: this.getCategoryLabel(category),
+      categoryId: dto.category_id,
+      categoryName: cat?.name ?? 'Inne',
       quantity: Number(dto.quantity ?? 0),
       unit: dto.unit || 'szt.',
       minQuantity: Number(dto.min_quantity ?? 1),
@@ -59,50 +39,51 @@ export class PantryMapper {
     };
   }
 
-  static toDomainList(dtos: PantryItemDto[]): PantryItem[] {
-    return (dtos || []).map(dto => this.toDomain(dto));
+  static toDomainList(dtos: PantryItemDto[], categories: PantryCategory[]): PantryItem[] {
+    const categoryMap = new Map(categories.map(c => [c.id, c]));
+    return (dtos || []).map(dto => this.toDomain(dto, categoryMap));
   }
 
-  static toGroupedCategories(items: PantryItem[]): PantryCategoryGroup[] {
-    const groupedMap = new Map<PantryCategoryKey, PantryItem[]>();
+  static toGroupedCategories(
+    items: PantryItem[],
+    categories: PantryCategory[]
+  ): PantryCategoryGroup[] {
+    const groups = new Map<number, PantryCategoryGroup>();
 
-    for (const cat of PANTRY_CATEGORIES) {
-      groupedMap.set(cat.key, []);
+    for (const cat of categories || []) {
+      const id = Number(cat.id);
+      groups.set(id, {
+        categoryId: id,
+        categoryName: cat.name,
+        shopOrder: cat.shopOrder ?? 999,
+        items: []
+      });
     }
 
     for (const item of items || []) {
-      const key = this.normalizeCategory(item.category);
-      if (!groupedMap.has(key)) {
-        groupedMap.set(key, []);
+      const catId = Number(item.categoryId);
+      if (!groups.has(catId)) {
+        groups.set(catId, {
+          categoryId: catId,
+          categoryName: item.categoryName || 'Inne',
+          shopOrder: 999,
+          items: []
+        });
       }
-      groupedMap.get(key)!.push(item);
+      groups.get(catId)!.items.push(item);
     }
 
-    return PANTRY_CATEGORIES.map(cat => ({
-      categoryKey: cat.key,
-      categoryLabel: cat.label,
-      items: groupedMap.get(cat.key) ?? []
-    }));
+    return Array.from(groups.values()).sort(
+      (a, b) => a.shopOrder - b.shopOrder || a.categoryName.localeCompare(b.categoryName, 'pl')
+    );
   }
 
-  static toSavePayload(
-    input: {
-      id?: string;
-      name: string;
-      category: PantryCategoryKey;
-      quantity: number;
-      unit: string;
-      minQuantity: number;
-      reorderQuantity: number;
-      autoAddToShoppingList: boolean;
-    },
-    userId: string
-  ): PantryItemSavePayload {
+  static toSavePayload(input: PantryItemSaveInput, userId: string): PantryItemSavePayload {
     return {
       ...(input.id ? { id: input.id } : {}),
       user_id: userId,
       name: input.name.trim(),
-      category: this.normalizeCategory(input.category),
+      category_id: Number(input.categoryId),
       quantity: Math.max(0, Number(input.quantity ?? 0)),
       unit: (input.unit || 'szt.').trim() || 'szt.',
       min_quantity: Math.max(0, Number(input.minQuantity ?? 0)),

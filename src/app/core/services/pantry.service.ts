@@ -1,8 +1,13 @@
 import { Injectable, inject, signal } from '@angular/core';
-
+import {
+  CategoryDto,
+  PantryCategory,
+  PantryItem,
+  PantryItemDto,
+  PantryItemSaveInput
+} from '../models/pantry.model';
 import { PantryMapper } from '../mappers/pantry.mapper';
 import { SupabaseService } from '../../services/supabase.service';
-import { PantryCategoryKey, PantryItem, PantryItemDto } from '../models/pantry.model';
 
 @Injectable({
   providedIn: 'root'
@@ -11,15 +16,34 @@ export class PantryService {
   private supabaseService = inject(SupabaseService);
 
   items = signal<PantryItem[]>([]);
+  categories = signal<PantryCategory[]>([]);
   loading = signal<boolean>(false);
 
   private get supabase() {
     return this.supabaseService.client;
   }
 
+  async fetchCategories(): Promise<void> {
+    const { data, error } = await this.supabase
+      .from('new_ingredient_categories')
+      .select('id, name, shop_order')
+      .order('shop_order', { ascending: true });
+
+    if (error) {
+      console.error('Błąd pobierania kategorii:', error);
+      return;
+    }
+
+    this.categories.set(PantryMapper.toCategoryList((data as CategoryDto[]) ?? []));
+  }
+
   async fetchItems(): Promise<void> {
     this.loading.set(true);
     try {
+      if (this.categories().length === 0) {
+        await this.fetchCategories();
+      }
+
       const { data, error } = await this.supabase
         .from('new_pantry_items')
         .select('*')
@@ -30,7 +54,8 @@ export class PantryService {
         return;
       }
 
-      this.items.set(PantryMapper.toDomainList((data as PantryItemDto[]) ?? []));
+      const mapped = PantryMapper.toDomainList((data as PantryItemDto[]) ?? [], this.categories());
+      this.items.set(mapped);
     } finally {
       this.loading.set(false);
     }
@@ -64,16 +89,7 @@ export class PantryService {
     return { ok: true, triggeredShopping: willTrigger };
   }
 
-  async saveItem(input: {
-    id?: string;
-    name: string;
-    category: PantryCategoryKey;
-    quantity: number;
-    unit: string;
-    minQuantity: number;
-    reorderQuantity: number;
-    autoAddToShoppingList: boolean;
-  }): Promise<boolean> {
+  async saveItem(input: PantryItemSaveInput): Promise<boolean> {
     const user = this.supabaseService.user;
     if (!user) return false;
 
@@ -99,6 +115,7 @@ export class PantryService {
       console.error('Błąd usuwania zapasu:', error);
       return false;
     }
+
     this.items.update(list => list.filter(item => item.id !== id));
     return true;
   }

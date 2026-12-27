@@ -1,27 +1,30 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { ShoppingList, ShoppingListDto, ShoppingListItem } from '../models/shopping-list.model';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { environment } from '../../../environment';
 import { ShoppingListMapper } from '../mappers/shopping-list.mapper';
+import { SupabaseService } from '../../services/supabase.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ShoppingListService {
-  private supabase: SupabaseClient;
+  private supabaseService = inject(SupabaseService);
   public categories = signal<any[]>([]);
 
   historyLists = signal<ShoppingList[]>([]);
   activeList = signal<ShoppingList | null>(null);
   loading = signal<boolean>(false);
 
-  constructor() {
-    this.supabase = createClient(environment.SUPABASE_URL, environment.SUPABASE_ANON_KEY);
+  private get supabase() {
+    return this.supabaseService.client;
   }
 
   async fetchHistory(): Promise<void> {
     this.loading.set(true);
     try {
+      if (this.categories().length === 0) {
+        await this.fetchCategories();
+      }
+
       const { data, error } = await this.supabase
         .from('new_shopping_lists')
         .select('*')
@@ -31,13 +34,19 @@ export class ShoppingListService {
       if (error) throw error;
 
       if (data) {
-        const lists = ShoppingListMapper.toDomainList(data as ShoppingListDto[]);
+        const lists = ShoppingListMapper.toDomainList(data as ShoppingListDto[], this.categories());
         this.historyLists.set(lists);
 
         if (lists.length > 0 && !this.activeList()) {
           this.activeList.set(lists[0]);
         } else if (lists.length === 0) {
           this.activeList.set(null);
+        } else if (this.activeList()) {
+          const currentId = this.activeList()!.id;
+          const refreshed = lists.find(l => l.id === currentId);
+          if (refreshed) {
+            this.activeList.set(refreshed);
+          }
         }
       }
     } catch (err) {
@@ -75,9 +84,21 @@ export class ShoppingListService {
         await this.fetchHistory();
       } else {
         // Zwykły zapis postępu
-        this.historyLists.update(lists =>
-          lists.map(l => (l.id === updatedList.id ? { ...updatedList } : l))
+        const resorted = ShoppingListMapper.toDomain(
+          {
+            id: Number(updatedList.id),
+            user_id: updatedList.user_id,
+            start_date: updatedList.start_date,
+            end_date: updatedList.end_date,
+            items: updatedList.items,
+            is_completed: updatedList.is_completed,
+            created_at: updatedList.created_at
+          },
+          this.categories()
         );
+
+        this.activeList.set(resorted);
+        this.historyLists.update(lists => lists.map(l => (l.id === updatedList.id ? resorted : l)));
       }
     } catch (err) {
       console.error('Błąd podczas zapisu stanu listy:', err);
@@ -87,6 +108,10 @@ export class ShoppingListService {
   async generateNewListFromMealPlan(startDate: string, endDate: string): Promise<boolean> {
     this.loading.set(true);
     try {
+      if (this.categories().length === 0) {
+        await this.fetchCategories();
+      }
+
       // 1. Pobieramy plany posiłków wraz z przepisami w zadanym zakresie dat
       const { data: mealPlans, error: planError } = await this.supabase
         .from('new_meal_plans')
@@ -219,7 +244,10 @@ export class ShoppingListService {
         return false;
       }
 
-      const newList = ShoppingListMapper.toDomain(newListData as ShoppingListDto);
+      const newList = ShoppingListMapper.toDomain(
+        newListData as ShoppingListDto,
+        this.categories()
+      );
       this.historyLists.update(lists => [newList, ...lists]);
       this.activeList.set(newList);
       return true;
@@ -250,6 +278,10 @@ export class ShoppingListService {
     const active = this.activeList();
     if (!active || !active.id) return;
 
+    if (this.categories().length === 0) {
+      await this.fetchCategories();
+    }
+
     const itemWithId = {
       id: 'custom-' + Date.now(),
       name: newItem.name,
@@ -275,7 +307,7 @@ export class ShoppingListService {
 
     // Tworzymy DTO zgodne z oczekiwaniami mapperów
     const updatedDto: ShoppingListDto = {
-      id: active.id as number, // lub konwersja na number, jeśli baza tego wymaga
+      id: Number(active.id),
       user_id: active.user_id,
       start_date: active.start_date,
       end_date: active.end_date,
@@ -284,7 +316,7 @@ export class ShoppingListService {
       created_at: active.created_at
     };
 
-    const domainList = ShoppingListMapper.toDomain(updatedDto);
+    const domainList = ShoppingListMapper.toDomain(updatedDto, this.categories());
 
     this.activeList.set(domainList);
     this.historyLists.update(lists => lists.map(l => (l.id === active.id ? domainList : l)));
